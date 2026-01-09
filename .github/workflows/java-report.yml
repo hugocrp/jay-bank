@@ -1,0 +1,79 @@
+name: Java Report for BankApplication
+
+on:
+  [push]
+
+jobs:
+  java-report:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up JDK
+      uses: actions/setup-java@v3
+      with:
+        java-version: '11'
+        distribution: 'temurin'
+
+    - name: Scan for Java files and generate report
+      run: |
+        # Create the report file
+        echo "Java File Report" > java-file-report.txt
+        echo "================" >> java-file-report.txt
+        echo "" >> java-file-report.txt
+        
+        # Find all .java files
+        java_files=$(find . -name "*.java" -type f | grep -v target)
+        java_count=$(echo "$java_files" | wc -l)
+        
+        # Check if there are no .java files
+        if [ $java_count -eq 0 ]; then
+          echo "ERROR: No .java files found in the repository!" >> java-file-report.txt
+          exit 1
+        fi
+        
+        echo "Nombre total de fichier .java : $java_count" >> java-file-report.txt
+        echo "" >> java-file-report.txt
+        
+        total_lines=0
+        echo "par fichier" >> java-file-report.txt
+        echo "-------------------" >> java-file-report.txt
+        
+        
+        while IFS= read -r file; do
+          if [ -f "$file" ]; then
+            lines=$(wc -l < "$file")
+            total_lines=$((total_lines + lines))
+
+            clean_path=${file#./}
+            echo "$clean_path – $lines" >> java-file-report.txt
+          fi
+        done <<< "$java_files"
+        
+        echo "" >> java-file-report.txt
+        echo "Total lignes de code : $total_lines" >> java-file-report.txt
+        
+        echo "=== Rapport généré ===" 
+        cat java-file-report.txt
+
+    - name: Check for compiled .class files
+      run: |
+        class_files=$(find . -name "*.class" -type f)
+        if [ -n "$class_files" ]; then
+          echo "ERROR: Found committed .class files (bad practice)!"
+          echo "The following .class files are committed:"
+          echo "$class_files"
+          exit 1
+        fi
+        echo "No committed .class files founded"
+
+    - name: Upload java-file-report artifact
+      if: always()
+      uses: actions/upload-artifact@v3
+      with:
+        name: java-report
+        path: java-file-report.txt
+        retention-days: 30
+
